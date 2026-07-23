@@ -188,7 +188,16 @@ export default function Home() {
                   key={wallet.label}
                   onClick={() => {
                     setConnectingWallet(wallet.label);
-                    connect({ connector: wallet.connector });
+                    setNotice("");
+                    connect(
+                      { connector: wallet.connector },
+                      {
+                        onError(error) {
+                          setNotice(error.message.split("\n")[0] || `${wallet.label} connection failed.`);
+                          setConnectingWallet("");
+                        },
+                      },
+                    );
                   }}
                   disabled={isConnecting}
                   className="flex min-h-14 items-center justify-center gap-2 rounded-2xl border border-[var(--line)] bg-[var(--panel-2)] px-4 font-semibold text-[var(--text)] transition hover:border-[var(--mint)] hover:bg-[#1a2b26] disabled:cursor-not-allowed disabled:opacity-60"

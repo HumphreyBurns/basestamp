@@ -14,9 +14,7 @@ export const okxConnector = injected({
       id: "okx",
       name: "OKX Wallet",
       provider(window) {
-        const ethereum = window?.ethereum as EthereumProvider | undefined;
-        const providers = ethereum?.providers || [];
-        return (providers.find((provider) => provider.isOkxWallet || provider.isOKExWallet) || (ethereum?.isOkxWallet || ethereum?.isOKExWallet ? ethereum : undefined)) as never;
+        return findOkxProvider(window) as never;
       },
     };
   },
@@ -56,5 +54,27 @@ type EthereumProvider = {
   isOkxWallet?: boolean;
   isOKExWallet?: boolean;
   providers?: EthereumProvider[];
+  ethereum?: EthereumProvider;
   request?: (...args: unknown[]) => Promise<unknown>;
 };
+
+type WalletWindow = Window & {
+  okxwallet?: EthereumProvider;
+  okxWallet?: EthereumProvider;
+  okexchain?: EthereumProvider;
+};
+
+function findOkxProvider(window?: unknown) {
+  const walletWindow = window as WalletWindow | undefined;
+  const ethereum = walletWindow?.ethereum as EthereumProvider | undefined;
+  const providers = ethereum?.providers || [];
+  return (
+    providers.find((provider) => provider.isOkxWallet || provider.isOKExWallet) ||
+    walletWindow?.okxwallet?.ethereum ||
+    walletWindow?.okxwallet ||
+    walletWindow?.okxWallet?.ethereum ||
+    walletWindow?.okxWallet ||
+    walletWindow?.okexchain ||
+    (ethereum?.isOkxWallet || ethereum?.isOKExWallet ? ethereum : undefined)
+  );
+}
