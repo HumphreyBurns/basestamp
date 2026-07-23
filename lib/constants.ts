@@ -1,4 +1,5 @@
 import type { Address } from "viem";
+import { Attribution } from "ox/erc8021";
 
 export const zeroAddress = "0x0000000000000000000000000000000000000000" as const;
 
@@ -8,4 +9,6 @@ export const isContractConfigured = contractAddress !== zeroAddress;
 
 export const baseAppId = process.env.NEXT_PUBLIC_BASE_APP_ID || "6a61d340078f6baf9ef30485";
 
-export const dataSuffix = (process.env.NEXT_PUBLIC_DATA_SUFFIX || "0x") as `0x${string}`;
+export const builderCode = process.env.NEXT_PUBLIC_BUILDER_CODE || "bc_p2u2bw3k";
+
+export const dataSuffix = (process.env.NEXT_PUBLIC_DATA_SUFFIX || Attribution.toDataSuffix({ codes: [builderCode] })) as `0x${string}`;

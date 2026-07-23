@@ -1,9 +1,9 @@
 "use client";
 
 import { QueryClient } from "@tanstack/react-query";
-import { http, createConfig } from "wagmi";
+import { cookieStorage, createConfig, createStorage, http } from "wagmi";
 import { base } from "wagmi/chains";
-import { coinbaseWallet, injected } from "wagmi/connectors";
+import { baseAccount, injected } from "wagmi/connectors";
 import { dataSuffix } from "@/lib/constants";
 
 export const queryClient = new QueryClient();
@@ -36,14 +36,15 @@ export const metaMaskConnector = injected({
   },
 });
 
-export const coinbaseConnector = coinbaseWallet({
+export const baseAccountConnector = baseAccount({
   appName: "BaseStamp",
-  preference: "eoaOnly",
+  preference: { options: "all" },
 });
 
 export const config = createConfig({
   chains: [base],
-  connectors: [okxConnector, metaMaskConnector, coinbaseConnector],
+  connectors: [okxConnector, metaMaskConnector, baseAccountConnector],
+  storage: createStorage({ storage: cookieStorage }),
   transports: {
     [base.id]: http(),
   },

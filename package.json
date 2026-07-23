@@ -5,11 +5,16 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
+    "check:attribution": "node scripts/check-attribution.mjs",
+    "typecheck": "tsc --noEmit",
     "start": "next start",
     "lint": "next lint"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.90.12",
+    "@x402/core": "^2.19.0",
+    "@x402/evm": "^2.19.0",
+    "@x402/svm": "^2.19.0",
     "lucide-react": "^0.562.0",
     "next": "^16.2.11",
     "ox": "^1.0.5",

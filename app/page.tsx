@@ -2,19 +2,19 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { Check, Copy, LogOut, ScrollText, ShieldCheck, Sparkles, Stamp, Ticket, Wallet } from "lucide-react";
-import { formatUnits, isAddress, parseAbiItem, zeroAddress as viemZeroAddress, type Address } from "viem";
+import { concatHex, encodeFunctionData, isAddress, parseAbiItem, zeroAddress as viemZeroAddress, type Address, type Hex } from "viem";
 import {
   useAccount,
   useConnect,
   useDisconnect,
   usePublicClient,
   useReadContract,
-  useWaitForTransactionReceipt,
-  useWriteContract,
+  useSendCalls,
+  useSendTransaction,
 } from "wagmi";
 import { baseStampAbi } from "@/lib/abi";
-import { contractAddress, isContractConfigured, zeroAddress } from "@/lib/constants";
-import { coinbaseConnector, metaMaskConnector, okxConnector } from "@/lib/wagmi";
+import { contractAddress, dataSuffix, isContractConfigured, zeroAddress } from "@/lib/constants";
+import { baseAccountConnector, metaMaskConnector, okxConnector } from "@/lib/wagmi";
 
 type ClaimLog = {
   hash: `0x${string}`;
@@ -28,7 +28,7 @@ type ClaimLog = {
 const walletOptions = [
   { label: "OKX Wallet", connector: okxConnector },
   { label: "MetaMask", connector: metaMaskConnector },
-  { label: "Coinbase Wallet", connector: coinbaseConnector },
+  { label: "Coinbase Wallet", connector: baseAccountConnector },
 ];
 
 function shortAddress(address?: string) {
@@ -46,11 +46,12 @@ export default function Home() {
   const [notice, setNotice] = useState("");
   const [connectingWallet, setConnectingWallet] = useState("");
   const { address, isConnected, chainId } = useAccount();
-  const { connect, isPending: isConnecting, variables: connectVariables } = useConnect();
+  const { connect, isPending: isConnecting } = useConnect();
   const { disconnect } = useDisconnect();
   const publicClient = usePublicClient();
-  const { writeContract, data: hash, isPending: isClaiming, error: claimError } = useWriteContract();
-  const { isLoading: isConfirming, isSuccess } = useWaitForTransactionReceipt({ hash });
+  const { sendCallsAsync, isPending: isSendingCalls } = useSendCalls();
+  const { sendTransactionAsync, isPending: isSendingTransaction } = useSendTransaction();
+  const [claimPending, setClaimPending] = useState(false);
 
   const referrer = useMemo<Address>(() => {
     if (typeof window === "undefined") return viemZeroAddress;
@@ -77,20 +78,7 @@ export default function Home() {
   const points = asNumber(stats?.[1]);
   const totalClaims = asNumber(totalClaimsData || stats?.[3]);
   const progress = Math.min(100, stamps * 10);
-  const busy = isClaiming || isConfirming;
-
-  useEffect(() => {
-    if (!claimError) return;
-    setNotice(claimError.message.split("\n")[0] || "Claim failed.");
-  }, [claimError]);
-
-  useEffect(() => {
-    if (!isSuccess) return;
-    setNotice("Stamp claimed.");
-    refetch();
-    refetchTotal();
-    loadRecentClaims();
-  }, [isSuccess]);
+  const busy = claimPending || isSendingCalls || isSendingTransaction;
 
   useEffect(() => {
     loadRecentClaims();
@@ -122,7 +110,7 @@ export default function Home() {
     );
   }
 
-  function handleClaim() {
+  async function handleClaim() {
     setNotice("");
     if (!isConnected) {
       setNotice("Connect a wallet first.");
@@ -132,12 +120,39 @@ export default function Home() {
       setNotice("Contract address is not configured.");
       return;
     }
-    writeContract({
-      address: contractAddress,
+    const callData = encodeFunctionData({
       abi: baseStampAbi,
       functionName: "claim",
       args: [referrer || zeroAddress],
     });
+    setClaimPending(true);
+    try {
+      await sendCallsAsync({
+        calls: [{ to: contractAddress, data: callData }],
+        capabilities: { dataSuffix: { value: dataSuffix, optional: true } },
+        chainId: 8453,
+        experimental_fallback: true,
+      });
+      setNotice("Stamp submitted.");
+    } catch {
+      try {
+        await sendTransactionAsync({
+          to: contractAddress,
+          data: concatHex([callData, dataSuffix]) as Hex,
+          chainId: 8453,
+        });
+        setNotice("Stamp submitted.");
+      } catch (error) {
+        setNotice(error instanceof Error ? error.message.split("\n")[0] : "Claim failed.");
+      }
+    } finally {
+      setTimeout(() => {
+        refetch();
+        refetchTotal();
+        loadRecentClaims();
+        setClaimPending(false);
+      }, 2500);
+    }
   }
 
   async function copyInvite() {
